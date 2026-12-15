@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: autospares-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: SHOP_NAME
+        value: ZimDrive Auto Spares
+      - key: SHOP_CITY
+        value: Mutare, Zimbabwe
+      - key: SHOP_ADDRESS
+        value: Herbert Chitepo Street, Mutare
+      - key: SHOP_WHATSAPP_PHONE
+        sync: false
+      - key: AUTO_SEED_DEMO
+        value: "true"
