@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   ClipboardPlus,
   History,
@@ -69,6 +70,7 @@ export function CounterPosPage() {
 
   const [completedSale, setCompletedSale] = useState<Sale | null>(null)
   const [showReceiptsDrawer, setShowReceiptsDrawer] = useState(false)
+  const [showMobileCart, setShowMobileCart] = useState(false)
 
   // Missed-sale quick modal
   const [showMissedModal, setShowMissedModal] = useState(false)
@@ -104,6 +106,11 @@ export function CounterPosPage() {
     cart.forEach((l) => map.set(l.part.id, l.quantity))
     return map
   }, [cart])
+
+  const totalCartItems = useMemo(
+    () => cart.reduce((s, l) => s + l.quantity, 0),
+    [cart]
+  )
 
   const filteredParts = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -232,6 +239,7 @@ export function CounterPosPage() {
         customer_name: customerName,
         customer_phone: customerPhone,
       })
+      setShowMobileCart(false)
       setCompletedSale(sale)
       setCart([])
       setCustomerName('')
@@ -262,25 +270,267 @@ export function CounterPosPage() {
     window.setTimeout(() => setMissedToast(null), 4000)
   }
 
-  return (
+  const renderCartBody = () => (
     <div className="space-y-4">
+      {cart.length === 0 ? (
+        <div className="py-7 text-center text-xs text-[var(--zd-text-muted)]">
+          Select parts from the list to build a customer order.
+        </div>
+      ) : (
+        <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+          {cart.map((line) => {
+            const belowMin =
+              !isOwner &&
+              (parseFloat(line.unitPriceUsd) || 0) < parseFloat(line.part.min_price_usd)
+            return (
+              <div
+                key={line.part.id}
+                className={`p-2.5 rounded-xl border text-xs ${
+                  belowMin
+                    ? 'border-[var(--zd-red)] bg-[var(--zd-red)]/10'
+                    : 'border-[var(--zd-border)] bg-[var(--zd-input)]'
+                }`}
+              >
+                <div className="flex justify-between gap-2">
+                  <div className="font-semibold text-[var(--zd-text)] leading-snug">
+                    {line.part.name}
+                  </div>
+                  <button
+                    onClick={() => removeFromCart(line.part.id)}
+                    className="p-1 text-[var(--zd-text-muted)] hover:text-[var(--zd-red)] cursor-pointer"
+                    aria-label="Remove item"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="text-[11px] text-[var(--zd-text-muted)] mt-0.5">
+                  Bin {line.part.bin_location} • Min {formatUsd(line.part.min_price_usd)}
+                </div>
+                <div className="flex items-center justify-between gap-2 mt-2">
+                  <div className="inline-flex items-center rounded-lg border border-[var(--zd-border)] bg-[var(--zd-surface)]">
+                    <button
+                      onClick={() => updateCartQty(line.part.id, -1)}
+                      className="p-2 hover:bg-[var(--zd-surface-alt)] text-[var(--zd-text)] cursor-pointer"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="px-3 font-bold text-[var(--zd-text)] tabular-nums">
+                      {line.quantity}
+                    </span>
+                    <button
+                      onClick={() => updateCartQty(line.part.id, 1)}
+                      className="p-2 hover:bg-[var(--zd-surface-alt)] text-[var(--zd-text)] cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <span className="text-[var(--zd-text-muted)]">$</span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      step="0.50"
+                      value={line.unitPriceUsd}
+                      onChange={(e) => updateCartPrice(line.part.id, e.target.value)}
+                      className="w-24 px-2 py-1.5 rounded-lg border border-[var(--zd-border)] bg-[var(--zd-surface)] text-[var(--zd-text)] text-right font-semibold tabular-nums text-base sm:text-xs focus:outline-none focus:border-[var(--zd-red)]"
+                    />
+                  </div>
+                </div>
+                {belowMin && (
+                  <div className="mt-1.5 text-[11px] text-[var(--zd-stock-out-text)] font-medium flex items-center gap-1">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    Below min price ({formatUsd(line.part.min_price_usd)})
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Settlement Currency & Balanced Payment Grid */}
+      <div className="space-y-3 pt-2 border-t border-[var(--zd-border)]">
+        <div>
+          <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--zd-text-muted)] mb-1.5">
+            Currency
+          </label>
+          <div className="grid grid-cols-3 gap-1.5">
+            {(['USD', 'ZiG', 'ZAR'] as CurrencyCode[]).map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => {
+                  setCurrency(c)
+                  if (c === 'ZiG' && paymentMethod === 'CASH_USD') setPaymentMethod('CASH_ZIG')
+                  if (c === 'USD' && paymentMethod === 'CASH_ZIG') setPaymentMethod('CASH_USD')
+                }}
+                className={`min-h-[40px] py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                  currency === c
+                    ? 'bg-[var(--zd-anchor-bg)] text-[var(--zd-anchor-text)] border-[var(--zd-anchor-bg)]'
+                    : 'bg-[var(--zd-input)] text-[var(--zd-text-secondary)] border-[var(--zd-border)] hover:border-[var(--zd-border-strong)]'
+                }`}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--zd-text-muted)] mb-1.5">
+            Payment Method
+          </label>
+          <div className="grid grid-cols-2 gap-1.5">
+            {(['CASH_USD', 'ECOCASH', 'INNBUCKS', 'CASH_ZIG'] as PaymentMethod[]).map((pm) => (
+              <button
+                key={pm}
+                type="button"
+                onClick={() => selectPaymentMethod(pm)}
+                className={`min-h-[40px] py-2 px-2 rounded-lg text-xs font-semibold border text-center transition-colors cursor-pointer ${
+                  paymentMethod === pm
+                    ? 'bg-[var(--zd-red)] text-white border-[var(--zd-red)]'
+                    : 'bg-[var(--zd-input)] text-[var(--zd-text-secondary)] border-[var(--zd-border)] hover:border-[var(--zd-border-strong)]'
+                }`}
+              >
+                {PAYMENT_LABELS[pm]}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => selectPaymentMethod('CREDIT')}
+            className={`w-full mt-1.5 min-h-[40px] py-2 px-3 rounded-lg text-xs font-semibold border flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              paymentMethod === 'CREDIT'
+                ? 'bg-amber-500/20 text-[var(--zd-stock-low-text)] border-amber-500/60'
+                : 'bg-[var(--zd-input)] text-[var(--zd-text-secondary)] border-[var(--zd-border)] hover:border-[var(--zd-border-strong)]'
+            }`}
+          >
+            <UserCheck className="w-3.5 h-3.5" />
+            Mechanic Credit (On Account)
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input
+            type="text"
+            value={customerName}
+            onChange={(e) => {
+              setCustomerName(e.target.value)
+              if (checkoutError) setCheckoutError(null)
+            }}
+            placeholder={
+              paymentMethod === 'CREDIT' ? 'Mechanic Name (Required)*' : 'Customer / Mechanic'
+            }
+            className={`px-3 py-2.5 rounded-lg bg-[var(--zd-input)] border text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] text-base sm:text-xs focus:outline-none focus:border-[var(--zd-red)] ${
+              paymentMethod === 'CREDIT' && !customerName.trim()
+                ? 'border-amber-500'
+                : 'border-[var(--zd-border)]'
+            }`}
+          />
+          <input
+            type="tel"
+            value={customerPhone}
+            onChange={(e) => setCustomerPhone(e.target.value)}
+            placeholder="WhatsApp (+263...)"
+            className="px-3 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] text-base sm:text-xs focus:outline-none focus:border-[var(--zd-red)]"
+          />
+        </div>
+
+        {/* Quick Cash Change Calculator */}
+        {isCashPayment && cart.length > 0 && (
+          <div className="bg-[var(--zd-input)] border border-[var(--zd-border)] rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 flex-1">
+              <span className="text-xs text-[var(--zd-text-muted)] whitespace-nowrap">
+                Cash Given ({currency}):
+              </span>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="0.50"
+                value={cashTendered}
+                onChange={(e) => setCashTendered(e.target.value)}
+                placeholder={amountDueLocal.toFixed(2)}
+                className="w-28 px-2 py-1.5 rounded bg-[var(--zd-surface)] border border-[var(--zd-border)] text-[var(--zd-text)] text-base sm:text-xs text-right font-semibold tabular-nums focus:outline-none focus:border-[var(--zd-red)]"
+              />
+            </div>
+            {changeDue !== null && (
+              <div
+                className={`text-xs font-bold tabular-nums ${
+                  changeDue < 0
+                    ? 'text-[var(--zd-stock-out-text)]'
+                    : 'text-[var(--zd-stock-in-text)]'
+                }`}
+              >
+                {changeDue < 0 ? 'Short: ' : 'Change: '}
+                {currency === 'USD'
+                  ? `$${Math.abs(changeDue).toFixed(2)}`
+                  : `${currency} ${Math.abs(changeDue).toFixed(2)}`}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* High-Contrast Dark Carbon Anchor Totals Box */}
+        <div className="bg-[var(--zd-anchor-bg)] text-[var(--zd-anchor-text)] border border-white/10 rounded-xl p-3.5 space-y-1">
+          <div className="flex justify-between text-xs text-[var(--zd-anchor-muted)] tabular-nums">
+            <span>Subtotal (USD)</span>
+            <span>{formatUsd(cartTotalUsd)}</span>
+          </div>
+          <div className="flex justify-between items-baseline">
+            <span className="text-xs font-semibold text-[#ed443b]">
+              Amount Due ({currency})
+            </span>
+            <span
+              className="text-[28px] font-extrabold text-white leading-none tabular-nums"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              {formatLocalCurrency(cartTotalUsd, currency, rates)}
+            </span>
+          </div>
+          {currency !== 'USD' && (
+            <div className="text-[11px] text-[var(--zd-anchor-muted)] text-right tabular-nums">
+              Rate: 1 USD = {activeRate.toFixed(2)} {currency}
+            </div>
+          )}
+        </div>
+
+        {checkoutError && (
+          <div className="p-2.5 rounded-lg bg-[var(--zd-red)]/12 border border-[var(--zd-red)]/40 text-[var(--zd-stock-out-text)] text-xs font-medium">
+            {checkoutError}
+          </div>
+        )}
+
+        <button
+          disabled={cart.length === 0 || submitting || guardrailViolations.length > 0}
+          onClick={() => void handleCheckout()}
+          className="w-full min-h-[46px] py-3 rounded-xl bg-[var(--zd-green)] hover:bg-[var(--zd-green-hover)] text-white font-bold text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+        >
+          {submitting ? 'Recording Sale...' : 'Complete Sale & Receipt'}
+        </button>
+      </div>
+    </div>
+  )
+
+  return (
+    <div className={`space-y-4 ${totalCartItems > 0 ? 'pb-16 lg:pb-0' : ''}`}>
       {/* Top Search & Filter Strip */}
-      <div className="bg-[var(--zd-surface)] rounded-2xl border border-[var(--zd-border)] p-4 space-y-3 shadow-xs">
+      <div className="bg-[var(--zd-surface)] rounded-2xl border border-[var(--zd-border)] p-3.5 sm:p-4 space-y-3 shadow-xs">
         <div className="flex flex-col md:flex-row gap-2.5">
           <div className="flex-1 relative">
             <Search className="w-4 h-4 text-[var(--zd-text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
-              type="text"
+              type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search car, chassis (GP5), OEM code, part name, or shelf bin..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] focus:outline-none focus:border-[var(--zd-red)] focus:ring-2 focus:ring-[var(--zd-red)]/25 text-sm"
+              placeholder="Search car, chassis (GP5), OEM, part, or bin..."
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] focus:outline-none focus:border-[var(--zd-red)] focus:ring-2 focus:ring-[var(--zd-red)]/25 text-base sm:text-sm"
             />
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
             <button
               onClick={() => setShowReceiptsDrawer(true)}
-              className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[var(--zd-surface-alt)] hover:border-[var(--zd-border-strong)] text-[var(--zd-text)] font-semibold text-xs border border-[var(--zd-border)] transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 py-2 rounded-xl bg-[var(--zd-surface-alt)] hover:border-[var(--zd-border-strong)] text-[var(--zd-text)] font-semibold text-xs border border-[var(--zd-border)] transition-colors cursor-pointer"
             >
               <History className="w-4 h-4 text-[var(--zd-text-muted)]" />
               <span>Receipts ({recentSales.length})</span>
@@ -290,21 +540,21 @@ export function CounterPosPage() {
                 setMissedPart(query)
                 setShowMissedModal(true)
               }}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--zd-red)]/12 hover:bg-[var(--zd-red)]/20 text-[var(--zd-red)] font-bold text-xs border border-[var(--zd-red)]/35 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl bg-[var(--zd-red)]/12 hover:bg-[var(--zd-red)]/20 text-[var(--zd-red)] font-bold text-xs border border-[var(--zd-red)]/35 transition-colors cursor-pointer"
             >
               <ClipboardPlus className="w-4 h-4" />
-              <span>Log Missed Sale</span>
+              <span>Missed Sale</span>
             </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {categories.map((cat) => (
               <button
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
+                className={`min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
                   selectedCategory === cat
                     ? 'bg-[var(--zd-red)]/15 text-[var(--zd-red)] border-[var(--zd-red)]/45'
                     : 'bg-[var(--zd-chip-bg)] text-[var(--zd-chip-text)] border-transparent hover:border-[var(--zd-border)]'
@@ -315,7 +565,7 @@ export function CounterPosPage() {
             ))}
           </div>
 
-          <div className="inline-flex items-center bg-[var(--zd-input)] border border-[var(--zd-border)] rounded-lg p-0.5 text-[11px] font-semibold">
+          <div className="grid grid-cols-3 sm:inline-flex items-center bg-[var(--zd-input)] border border-[var(--zd-border)] rounded-lg p-0.5 text-[11px] font-semibold">
             {(
               [
                 ['ALL', 'All'],
@@ -326,7 +576,7 @@ export function CounterPosPage() {
               <button
                 key={val}
                 onClick={() => setStockFilter(val)}
-                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                className={`min-h-[30px] px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
                   stockFilter === val
                     ? 'bg-[var(--zd-anchor-bg)] text-[var(--zd-anchor-text)]'
                     : 'text-[var(--zd-text-muted)] hover:text-[var(--zd-text)]'
@@ -346,9 +596,9 @@ export function CounterPosPage() {
         </div>
       )}
 
-      {/* 2-Column Counter Layout */}
+      {/* 2-Column Desktop / Single-Column Mobile Counter Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left: Compact High-Density Parts Lookup */}
+        {/* Left: High-Density Parts Lookup */}
         <div className="lg:col-span-7 xl:col-span-8 space-y-2.5">
           {parts.length === 0 ? (
             <div className="bg-[var(--zd-surface)] rounded-2xl border border-[var(--zd-border)] p-8 text-center text-sm text-[var(--zd-text-muted)]">
@@ -365,7 +615,7 @@ export function CounterPosPage() {
                   setMissedPart(query)
                   setShowMissedModal(true)
                 }}
-                className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--zd-red)] hover:bg-[var(--zd-red-hover)] text-white font-semibold text-xs cursor-pointer"
+                className="mt-3 inline-flex items-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl bg-[var(--zd-red)] hover:bg-[var(--zd-red-hover)] text-white font-semibold text-xs cursor-pointer"
               >
                 <ClipboardPlus className="w-4 h-4" />
                 Log &ldquo;{query || 'Requested Part'}&rdquo; as Missed Sale
@@ -450,16 +700,18 @@ export function CounterPosPage() {
                       </div>
                     </div>
 
-                    <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
+                    <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-[var(--zd-border)] shrink-0">
                       <div className="sm:text-right">
-                        <div
-                          className="text-[24px] font-extrabold text-[var(--zd-text)] leading-none tabular-nums"
-                          style={{ fontFamily: 'var(--font-display)' }}
-                        >
-                          {formatUsd(part.price_usd)}
-                        </div>
-                        <div className="text-[11px] text-[var(--zd-text-muted)] mt-0.5 tabular-nums">
-                          {formatLocalCurrency(part.price_usd, 'ZiG', rates)}
+                        <div className="flex items-baseline sm:block gap-2">
+                          <div
+                            className="text-[24px] font-extrabold text-[var(--zd-text)] leading-none tabular-nums"
+                            style={{ fontFamily: 'var(--font-display)' }}
+                          >
+                            {formatUsd(part.price_usd)}
+                          </div>
+                          <div className="text-[11px] text-[var(--zd-text-muted)] sm:mt-0.5 tabular-nums">
+                            {formatLocalCurrency(part.price_usd, 'ZiG', rates)}
+                          </div>
                         </div>
                         <div
                           className={`text-[11.5px] font-semibold mt-0.5 ${
@@ -477,7 +729,7 @@ export function CounterPosPage() {
                       <button
                         disabled={isOut}
                         onClick={() => addToCart(part)}
-                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer ${
+                        className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 rounded-lg text-xs font-bold transition-colors disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer ${
                           inCartQty > 0
                             ? 'bg-[var(--zd-green)] hover:bg-[var(--zd-green-hover)] text-white'
                             : 'bg-[var(--zd-red)] hover:bg-[var(--zd-red-hover)] text-white'
@@ -508,9 +760,9 @@ export function CounterPosPage() {
                         {equivalents.map((eq) => (
                           <div
                             key={eq.id}
-                            className="flex flex-wrap items-center justify-between gap-2 bg-[var(--zd-surface)] px-2.5 py-1.5 rounded-lg border border-[var(--zd-border)]"
+                            className="flex flex-wrap items-center justify-between gap-2 bg-[var(--zd-surface)] px-2.5 py-2 rounded-lg border border-[var(--zd-border)]"
                           >
-                            <div>
+                            <div className="min-w-0">
                               <span className="font-semibold text-[var(--zd-text)]">{eq.name}</span>{' '}
                               <span className="text-[var(--zd-text-muted)]">
                                 • Bin <strong className="text-[var(--zd-text)]">{eq.bin_location}</strong>{' '}
@@ -523,9 +775,9 @@ export function CounterPosPage() {
                               </span>
                               <button
                                 onClick={() => addToCart(eq)}
-                                className="px-2.5 py-1 rounded-md bg-[var(--zd-green)] hover:bg-[var(--zd-green-hover)] text-white font-semibold cursor-pointer"
+                                className="min-h-[34px] px-3 py-1 rounded-md bg-[var(--zd-green)] hover:bg-[var(--zd-green-hover)] text-white font-semibold cursor-pointer"
                               >
-                                + Add Equivalent
+                                + Add
                               </button>
                             </div>
                           </div>
@@ -539,9 +791,9 @@ export function CounterPosPage() {
           )}
         </div>
 
-        {/* Right: Sticky Counter Sale Cart */}
-        <div className="lg:col-span-5 xl:col-span-4 bg-[var(--zd-surface)] rounded-2xl border border-[var(--zd-border)] shadow-sm p-4 sticky top-[86px] space-y-4">
-          <div className="flex items-center justify-between border-b border-[var(--zd-border)] pb-3">
+        {/* Desktop Right Sticky Cart */}
+        <div className="hidden lg:block lg:col-span-5 xl:col-span-4 bg-[var(--zd-surface)] rounded-2xl border border-[var(--zd-border)] shadow-sm p-4 sticky top-[86px]">
+          <div className="flex items-center justify-between border-b border-[var(--zd-border)] pb-3 mb-4">
             <h2
               className="font-extrabold text-[22px] tracking-[0.02em] uppercase text-[var(--zd-text)] flex items-center gap-2 leading-none"
               style={{ fontFamily: 'var(--font-display)' }}
@@ -550,246 +802,69 @@ export function CounterPosPage() {
               Counter Sale
             </h2>
             <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--zd-chip-bg)] text-[var(--zd-chip-text)]">
-              {cart.reduce((s, l) => s + l.quantity, 0)} items
+              {totalCartItems} items
             </span>
           </div>
+          {renderCartBody()}
+        </div>
+      </div>
 
-          {cart.length === 0 ? (
-            <div className="py-7 text-center text-xs text-[var(--zd-text-muted)]">
-              Select parts from the list to build a customer order.
-            </div>
-          ) : (
-            <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
-              {cart.map((line) => {
-                const belowMin =
-                  !isOwner &&
-                  (parseFloat(line.unitPriceUsd) || 0) < parseFloat(line.part.min_price_usd)
-                return (
-                  <div
-                    key={line.part.id}
-                    className={`p-2.5 rounded-xl border text-xs ${
-                      belowMin
-                        ? 'border-[var(--zd-red)] bg-[var(--zd-red)]/10'
-                        : 'border-[var(--zd-border)] bg-[var(--zd-input)]'
-                    }`}
-                  >
-                    <div className="flex justify-between gap-2">
-                      <div className="font-semibold text-[var(--zd-text)] leading-snug">
-                        {line.part.name}
-                      </div>
-                      <button
-                        onClick={() => removeFromCart(line.part.id)}
-                        className="text-[var(--zd-text-muted)] hover:text-[var(--zd-red)] cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                    <div className="text-[11px] text-[var(--zd-text-muted)] mt-0.5">
-                      Bin {line.part.bin_location} • Min {formatUsd(line.part.min_price_usd)}
-                    </div>
-                    <div className="flex items-center justify-between gap-2 mt-2">
-                      <div className="inline-flex items-center rounded-lg border border-[var(--zd-border)] bg-[var(--zd-surface)]">
-                        <button
-                          onClick={() => updateCartQty(line.part.id, -1)}
-                          className="p-1.5 hover:bg-[var(--zd-surface-alt)] text-[var(--zd-text)] cursor-pointer"
-                        >
-                          <Minus className="w-3 h-3" />
-                        </button>
-                        <span className="px-2.5 font-bold text-[var(--zd-text)] tabular-nums">
-                          {line.quantity}
-                        </span>
-                        <button
-                          onClick={() => updateCartQty(line.part.id, 1)}
-                          className="p-1.5 hover:bg-[var(--zd-surface-alt)] text-[var(--zd-text)] cursor-pointer"
-                        >
-                          <Plus className="w-3 h-3" />
-                        </button>
-                      </div>
-
-                      <div className="flex items-center gap-1">
-                        <span className="text-[var(--zd-text-muted)]">$</span>
-                        <input
-                          type="number"
-                          step="0.50"
-                          value={line.unitPriceUsd}
-                          onChange={(e) => updateCartPrice(line.part.id, e.target.value)}
-                          className="w-20 px-2 py-1 rounded-lg border border-[var(--zd-border)] bg-[var(--zd-surface)] text-[var(--zd-text)] text-right font-semibold tabular-nums focus:outline-none focus:border-[var(--zd-red)]"
-                        />
-                      </div>
-                    </div>
-                    {belowMin && (
-                      <div className="mt-1.5 text-[11px] text-[var(--zd-stock-out-text)] font-medium flex items-center gap-1">
-                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                        Below min price ({formatUsd(line.part.min_price_usd)})
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          )}
-
-          {/* Settlement Currency & Balanced Payment Grid */}
-          <div className="space-y-3 pt-2 border-t border-[var(--zd-border)]">
-            <div>
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--zd-text-muted)] mb-1.5">
-                Currency
-              </label>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(['USD', 'ZiG', 'ZAR'] as CurrencyCode[]).map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => {
-                      setCurrency(c)
-                      if (c === 'ZiG' && paymentMethod === 'CASH_USD') setPaymentMethod('CASH_ZIG')
-                      if (c === 'USD' && paymentMethod === 'CASH_ZIG') setPaymentMethod('CASH_USD')
-                    }}
-                    className={`py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
-                      currency === c
-                        ? 'bg-[var(--zd-anchor-bg)] text-[var(--zd-anchor-text)] border-[var(--zd-anchor-bg)]'
-                        : 'bg-[var(--zd-input)] text-[var(--zd-text-secondary)] border-[var(--zd-border)] hover:border-[var(--zd-border-strong)]'
-                    }`}
-                  >
-                    {c}
-                  </button>
-                ))}
+      {/* Floating Mobile Cart Bar (Pinned right above mobile bottom nav when cart has items!) */}
+      {totalCartItems > 0 && (
+        <div className="lg:hidden fixed bottom-[64px] md:bottom-4 inset-x-3 z-30 no-print">
+          <button
+            type="button"
+            onClick={() => setShowMobileCart(true)}
+            className="w-full max-w-lg mx-auto flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[var(--zd-anchor-bg)] text-white border border-[var(--zd-red)]/50 shadow-2xl cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-[var(--zd-red)] flex items-center justify-center font-extrabold text-sm">
+                {totalCartItems}
               </div>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--zd-text-muted)] mb-1.5">
-                Payment Method
-              </label>
-              <div className="grid grid-cols-2 gap-1.5">
-                {(['CASH_USD', 'ECOCASH', 'INNBUCKS', 'CASH_ZIG'] as PaymentMethod[]).map((pm) => (
-                  <button
-                    key={pm}
-                    type="button"
-                    onClick={() => selectPaymentMethod(pm)}
-                    className={`py-2 px-2 rounded-lg text-xs font-semibold border text-center transition-colors cursor-pointer ${
-                      paymentMethod === pm
-                        ? 'bg-[var(--zd-red)] text-white border-[var(--zd-red)]'
-                        : 'bg-[var(--zd-input)] text-[var(--zd-text-secondary)] border-[var(--zd-border)] hover:border-[var(--zd-border-strong)]'
-                    }`}
-                  >
-                    {PAYMENT_LABELS[pm]}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => selectPaymentMethod('CREDIT')}
-                className={`w-full mt-1.5 py-2 px-3 rounded-lg text-xs font-semibold border flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                  paymentMethod === 'CREDIT'
-                    ? 'bg-amber-500/20 text-[var(--zd-stock-low-text)] border-amber-500/60'
-                    : 'bg-[var(--zd-input)] text-[var(--zd-text-secondary)] border-[var(--zd-border)] hover:border-[var(--zd-border-strong)]'
-                }`}
-              >
-                <UserCheck className="w-3.5 h-3.5" />
-                Mechanic Credit (On Account)
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="text"
-                value={customerName}
-                onChange={(e) => {
-                  setCustomerName(e.target.value)
-                  if (checkoutError) setCheckoutError(null)
-                }}
-                placeholder={
-                  paymentMethod === 'CREDIT' ? 'Mechanic Name (Required)*' : 'Customer / Mechanic'
-                }
-                className={`px-2.5 py-2 rounded-lg bg-[var(--zd-input)] border text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] text-xs focus:outline-none focus:border-[var(--zd-red)] ${
-                  paymentMethod === 'CREDIT' && !customerName.trim()
-                    ? 'border-amber-500'
-                    : 'border-[var(--zd-border)]'
-                }`}
-              />
-              <input
-                type="tel"
-                value={customerPhone}
-                onChange={(e) => setCustomerPhone(e.target.value)}
-                placeholder="WhatsApp (+263...)"
-                className="px-2.5 py-2 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] text-xs focus:outline-none focus:border-[var(--zd-red)]"
-              />
-            </div>
-
-            {/* Quick Cash Change Calculator */}
-            {isCashPayment && cart.length > 0 && (
-              <div className="bg-[var(--zd-input)] border border-[var(--zd-border)] rounded-xl p-2.5 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 flex-1">
-                  <span className="text-[11px] text-[var(--zd-text-muted)] whitespace-nowrap">
-                    Cash Given ({currency}):
-                  </span>
-                  <input
-                    type="number"
-                    step="0.50"
-                    value={cashTendered}
-                    onChange={(e) => setCashTendered(e.target.value)}
-                    placeholder={amountDueLocal.toFixed(2)}
-                    className="w-24 px-2 py-1 rounded bg-[var(--zd-surface)] border border-[var(--zd-border)] text-[var(--zd-text)] text-xs text-right font-semibold tabular-nums focus:outline-none focus:border-[var(--zd-red)]"
-                  />
-                </div>
-                {changeDue !== null && (
-                  <div
-                    className={`text-xs font-bold tabular-nums ${
-                      changeDue < 0
-                        ? 'text-[var(--zd-stock-out-text)]'
-                        : 'text-[var(--zd-stock-in-text)]'
-                    }`}
-                  >
-                    {changeDue < 0 ? 'Short: ' : 'Change: '}
-                    {currency === 'USD'
-                      ? `$${Math.abs(changeDue).toFixed(2)}`
-                      : `${currency} ${Math.abs(changeDue).toFixed(2)}`}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* High-Contrast Dark Carbon Anchor Totals Box (Pops in BOTH Dark & Titanium Daylight) */}
-            <div className="bg-[var(--zd-anchor-bg)] text-[var(--zd-anchor-text)] border border-white/10 rounded-xl p-3.5 space-y-1">
-              <div className="flex justify-between text-xs text-[var(--zd-anchor-muted)] tabular-nums">
-                <span>Subtotal (USD)</span>
-                <span>{formatUsd(cartTotalUsd)}</span>
-              </div>
-              <div className="flex justify-between items-baseline">
-                <span className="text-xs font-semibold text-[#ed443b]">
-                  Amount Due ({currency})
-                </span>
-                <span
-                  className="text-[28px] font-extrabold text-white leading-none tabular-nums"
+              <div className="text-left leading-tight">
+                <div className="text-xs text-[#a4aaae] font-medium">View Counter Cart</div>
+                <div
+                  className="text-[20px] font-extrabold text-white tabular-nums leading-tight"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
                   {formatLocalCurrency(cartTotalUsd, currency, rates)}
-                </span>
-              </div>
-              {currency !== 'USD' && (
-                <div className="text-[11px] text-[var(--zd-anchor-muted)] text-right tabular-nums">
-                  Rate: 1 USD = {activeRate.toFixed(2)} {currency}
                 </div>
-              )}
-            </div>
-
-            {checkoutError && (
-              <div className="p-2.5 rounded-lg bg-[var(--zd-red)]/12 border border-[var(--zd-red)]/40 text-[var(--zd-stock-out-text)] text-xs font-medium">
-                {checkoutError}
               </div>
-            )}
+            </div>
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--zd-green)] text-white text-xs font-bold">
+              Checkout
+              <ArrowRight className="w-4 h-4" />
+            </span>
+          </button>
+        </div>
+      )}
 
-            <button
-              disabled={cart.length === 0 || submitting || guardrailViolations.length > 0}
-              onClick={() => void handleCheckout()}
-              className="w-full py-3 rounded-xl bg-[var(--zd-green)] hover:bg-[var(--zd-green-hover)] text-white font-bold text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-            >
-              {submitting ? 'Recording Sale...' : 'Complete Sale & Receipt'}
-            </button>
+      {/* Mobile Full-Height Slide-Up Checkout Sheet */}
+      {showMobileCart && (
+        <div className="lg:hidden fixed inset-0 z-50 bg-black/70 flex items-end">
+          <div className="bg-[var(--zd-surface)] border-t border-[var(--zd-border)] rounded-t-2xl w-full max-h-[90vh] flex flex-col">
+            <div className="px-4 py-3.5 border-b border-[var(--zd-border)] flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
+                <ShoppingCart className="w-5 h-5 text-[var(--zd-red)]" />
+                <h2
+                  className="font-extrabold text-[22px] uppercase tracking-wide text-[var(--zd-text)] leading-none"
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  Counter Sale ({totalCartItems})
+                </h2>
+              </div>
+              <button
+                onClick={() => setShowMobileCart(false)}
+                className="p-2 rounded-lg text-[var(--zd-text-muted)] hover:text-[var(--zd-text)] hover:bg-[var(--zd-surface-alt)] cursor-pointer"
+                aria-label="Close Cart"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="overflow-y-auto p-4 pb-8">{renderCartBody()}</div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Recent Shift Receipts Drawer */}
       {showReceiptsDrawer && (
@@ -809,7 +884,7 @@ export function CounterPosPage() {
               </div>
               <button
                 onClick={() => setShowReceiptsDrawer(false)}
-                className="p-1.5 rounded-lg text-[var(--zd-text-muted)] hover:text-[var(--zd-text)] hover:bg-[var(--zd-surface-alt)] cursor-pointer"
+                className="p-2 rounded-lg text-[var(--zd-text-muted)] hover:text-[var(--zd-text)] hover:bg-[var(--zd-surface-alt)] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -826,9 +901,9 @@ export function CounterPosPage() {
                     className="p-3 rounded-xl bg-[var(--zd-input)] border border-[var(--zd-border)] space-y-2"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div>
+                      <div className="min-w-0">
                         <div
-                          className="text-xs font-bold text-[var(--zd-text)]"
+                          className="text-xs font-bold text-[var(--zd-text)] truncate"
                           style={{ fontFamily: 'var(--font-mono)' }}
                         >
                           {s.receipt_number}
@@ -841,7 +916,7 @@ export function CounterPosPage() {
                           {new Date(s.sold_at).toLocaleString()}
                         </div>
                       </div>
-                      <div className="text-right">
+                      <div className="text-right shrink-0">
                         <div className="text-sm font-bold text-[var(--zd-text)] tabular-nums">
                           {formatUsd(s.total_usd)}
                         </div>
@@ -857,7 +932,7 @@ export function CounterPosPage() {
                         href={buildReceiptWhatsAppUrl(s)}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-[var(--zd-green)] hover:bg-[var(--zd-green-hover)] text-white text-xs font-semibold"
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[38px] py-1.5 rounded-lg bg-[var(--zd-green)] hover:bg-[var(--zd-green-hover)] text-white text-xs font-semibold"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
                         WhatsApp
@@ -867,7 +942,7 @@ export function CounterPosPage() {
                           setShowReceiptsDrawer(false)
                           setCompletedSale(s)
                         }}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-[var(--zd-surface)] border border-[var(--zd-border)] hover:border-[var(--zd-border-strong)] text-[var(--zd-text)] text-xs font-semibold cursor-pointer"
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[38px] py-1.5 rounded-lg bg-[var(--zd-surface)] border border-[var(--zd-border)] hover:border-[var(--zd-border-strong)] text-[var(--zd-text)] text-xs font-semibold cursor-pointer"
                       >
                         <Printer className="w-3.5 h-3.5" />
                         View / Print
@@ -881,13 +956,13 @@ export function CounterPosPage() {
         </div>
       )}
 
-      {/* Digital Receipt Modal (Clean White Slip for Print + WhatsApp Share) */}
+      {/* Digital Receipt Modal */}
       {completedSale && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-white text-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+          <div className="bg-white text-slate-900 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-2 text-emerald-700">
-                <CheckCircle2 className="w-6 h-6" />
+                <CheckCircle2 className="w-6 h-6 shrink-0" />
                 <div>
                   <h3 className="font-bold text-lg text-slate-900">Sale Recorded</h3>
                   <p className="text-xs text-slate-500">
@@ -897,7 +972,7 @@ export function CounterPosPage() {
               </div>
               <button
                 onClick={() => setCompletedSale(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 no-print cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 no-print cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -909,7 +984,7 @@ export function CounterPosPage() {
                   <span>
                     {item.quantity}× {item.part_name}
                   </span>
-                  <span className="font-semibold tabular-nums">
+                  <span className="font-semibold tabular-nums shrink-0">
                     {formatUsd(parseFloat(item.unit_price_usd) * item.quantity)}
                   </span>
                 </div>
@@ -943,14 +1018,14 @@ export function CounterPosPage() {
                 href={buildReceiptWhatsAppUrl(completedSale)}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#20a66b] hover:bg-[#178a58] text-white text-xs font-bold transition-colors"
+                className="flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 px-3 rounded-xl bg-[#20a66b] hover:bg-[#178a58] text-white text-xs font-bold transition-colors"
               >
                 <MessageCircle className="w-4 h-4" />
                 Send on WhatsApp
               </a>
               <button
                 onClick={() => window.print()}
-                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#101214] hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer"
+                className="flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 px-3 rounded-xl bg-[#101214] hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer"
               >
                 <Printer className="w-4 h-4" />
                 Print Receipt
@@ -962,8 +1037,8 @@ export function CounterPosPage() {
 
       {/* Quick Missed Sale Logger Modal */}
       {showMissedModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="bg-[var(--zd-surface)] border border-[var(--zd-border)] rounded-2xl max-w-md w-full p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center sm:p-4">
+          <div className="bg-[var(--zd-surface)] border border-[var(--zd-border)] rounded-t-2xl sm:rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3
@@ -978,7 +1053,7 @@ export function CounterPosPage() {
               </div>
               <button
                 onClick={() => setShowMissedModal(false)}
-                className="p-1 text-[var(--zd-text-muted)] hover:text-[var(--zd-text)] cursor-pointer"
+                className="p-2 text-[var(--zd-text-muted)] hover:text-[var(--zd-text)] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -995,7 +1070,7 @@ export function CounterPosPage() {
                   value={missedVehicle}
                   onChange={(e) => setMissedVehicle(e.target.value)}
                   placeholder="e.g. Honda Fit GP5 2016"
-                  className="w-full px-3 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] text-sm focus:outline-none focus:border-[var(--zd-red)]"
+                  className="w-full px-3 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] text-base sm:text-sm focus:outline-none focus:border-[var(--zd-red)]"
                 />
               </div>
               <div>
@@ -1008,7 +1083,7 @@ export function CounterPosPage() {
                   value={missedPart}
                   onChange={(e) => setMissedPart(e.target.value)}
                   placeholder="e.g. Inverter Coolant Pump"
-                  className="w-full px-3 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] text-sm focus:outline-none focus:border-[var(--zd-red)]"
+                  className="w-full px-3 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] text-base sm:text-sm focus:outline-none focus:border-[var(--zd-red)]"
                 />
               </div>
               <div>
@@ -1020,12 +1095,12 @@ export function CounterPosPage() {
                   value={missedPhone}
                   onChange={(e) => setMissedPhone(e.target.value)}
                   placeholder="e.g. +263 77 212 3456"
-                  className="w-full px-3 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] text-sm focus:outline-none focus:border-[var(--zd-red)]"
+                  className="w-full px-3 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] text-base sm:text-sm focus:outline-none focus:border-[var(--zd-red)]"
                 />
               </div>
               <button
                 type="submit"
-                className="w-full py-2.5 rounded-xl bg-[var(--zd-red)] hover:bg-[var(--zd-red-hover)] text-white font-bold text-sm cursor-pointer"
+                className="w-full min-h-[46px] py-2.5 rounded-xl bg-[var(--zd-red)] hover:bg-[var(--zd-red-hover)] text-white font-bold text-sm cursor-pointer"
               >
                 Save Missed Demand
               </button>

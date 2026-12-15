@@ -122,8 +122,8 @@ export function InventoryPage() {
   }
 
   return (
-    <div className="space-y-5">
-      {/* High-Contrast Dark Carbon Anchor Bar for Daily Exchange Rates */}
+    <div className="space-y-4 sm:space-y-5">
+      {/* Daily Multi-Currency Exchange Rate Manager */}
       <form
         onSubmit={handleSaveRates}
         className="bg-[var(--zd-anchor-bg)] text-[var(--zd-anchor-text)] border border-white/12 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-sm"
@@ -134,10 +134,10 @@ export function InventoryPage() {
       >
         <div>
           <h2
-            className="font-extrabold text-[24px] uppercase tracking-[0.02em] text-white flex items-center gap-2 leading-none"
+            className="font-extrabold text-[22px] sm:text-[24px] uppercase tracking-[0.02em] text-white flex items-center gap-2 leading-none"
             style={{ fontFamily: 'var(--font-display)' }}
           >
-            <DollarSign className="w-5 h-5 text-[#ed443b]" />
+            <DollarSign className="w-5 h-5 text-[#ed443b] shrink-0" />
             Daily Exchange Rates (USD Base)
           </h2>
           <p className="text-xs text-[var(--zd-anchor-muted)] mt-1">
@@ -145,27 +145,29 @@ export function InventoryPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-2 bg-white/6 px-3 py-2 rounded-xl border border-white/12">
-            <span className="text-xs text-[#a4aaae] font-medium">1 USD =</span>
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5">
+          <div className="flex items-center justify-between gap-1.5 bg-white/6 px-2.5 sm:px-3 py-2 rounded-xl border border-white/12">
+            <span className="text-[11px] text-[#a4aaae] font-medium whitespace-nowrap">1 USD =</span>
             <input
               type="number"
+              inputMode="decimal"
               step="0.01"
               value={currentZig}
               onChange={(e) => setZigRate(e.target.value)}
-              className="w-20 bg-[#101214] text-white font-bold text-sm px-2 py-1 rounded border border-white/15 text-right tabular-nums focus:outline-none focus:border-[#ed443b]"
+              className="w-16 sm:w-20 bg-[#101214] text-white font-bold text-base sm:text-sm px-2 py-1 rounded border border-white/15 text-right tabular-nums focus:outline-none focus:border-[#ed443b]"
             />
             <span className="text-xs font-bold text-[#ed443b]">ZiG</span>
           </div>
 
-          <div className="flex items-center gap-2 bg-white/6 px-3 py-2 rounded-xl border border-white/12">
-            <span className="text-xs text-[#a4aaae] font-medium">1 USD =</span>
+          <div className="flex items-center justify-between gap-1.5 bg-white/6 px-2.5 sm:px-3 py-2 rounded-xl border border-white/12">
+            <span className="text-[11px] text-[#a4aaae] font-medium whitespace-nowrap">1 USD =</span>
             <input
               type="number"
+              inputMode="decimal"
               step="0.01"
               value={currentZar}
               onChange={(e) => setZarRate(e.target.value)}
-              className="w-20 bg-[#101214] text-white font-bold text-sm px-2 py-1 rounded border border-white/15 text-right tabular-nums focus:outline-none focus:border-[#ed443b]"
+              className="w-16 sm:w-20 bg-[#101214] text-white font-bold text-base sm:text-sm px-2 py-1 rounded border border-white/15 text-right tabular-nums focus:outline-none focus:border-[#ed443b]"
             />
             <span className="text-xs font-bold text-[#ed443b]">ZAR</span>
           </div>
@@ -173,7 +175,7 @@ export function InventoryPage() {
           <button
             type="submit"
             disabled={fxSaving}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--zd-red)] hover:bg-[var(--zd-red-hover)] text-white font-bold text-xs transition-colors cursor-pointer"
+            className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl bg-[var(--zd-red)] hover:bg-[var(--zd-red-hover)] text-white font-bold text-xs transition-colors cursor-pointer"
           >
             {fxSaving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             Update Rates
@@ -188,28 +190,130 @@ export function InventoryPage() {
       )}
 
       {/* Inventory Toolbar */}
-      <div className="flex flex-col sm:flex-row gap-3 justify-between">
-        <div className="relative flex-1 max-w-md">
+      <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 justify-between">
+        <div className="relative flex-1 sm:max-w-md">
           <Search className="w-4 h-4 text-[var(--zd-text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
-            type="text"
+            type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter SKU, name, brand, shelf bin..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[var(--zd-surface)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] text-sm focus:outline-none focus:border-[var(--zd-red)]"
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[var(--zd-surface)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] text-base sm:text-sm focus:outline-none focus:border-[var(--zd-red)]"
           />
         </div>
         <button
           onClick={() => setShowAddModal(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--zd-red)] hover:bg-[var(--zd-red-hover)] text-white font-bold text-sm cursor-pointer shadow-xs"
+          className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-[var(--zd-red)] hover:bg-[var(--zd-red-hover)] text-white font-bold text-sm cursor-pointer shadow-xs"
         >
           <PackagePlus className="w-4 h-4" />
           Add New Spare Part
         </button>
       </div>
 
-      {/* Inventory Table */}
-      <div className="bg-[var(--zd-surface)] rounded-2xl border border-[var(--zd-border)] shadow-xs overflow-hidden">
+      {/* Mobile Card List (Zero Horizontal Scrolling on Phones!) */}
+      <div className="md:hidden space-y-2.5">
+        {filtered.map((p) => {
+          const cost = parseFloat(p.cost_usd || '0')
+          const sell = parseFloat(p.price_usd)
+          const marginPct = sell > 0 ? (((sell - cost) / sell) * 100).toFixed(0) : '0'
+          const isLow = p.qty_on_hand <= p.reorder_level
+
+          return (
+            <div
+              key={p.id}
+              className="bg-[var(--zd-surface)] rounded-2xl border border-[var(--zd-border)] p-3.5 shadow-xs space-y-3"
+            >
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  {p.image_url && (
+                    <img
+                      src={p.image_url}
+                      alt={p.name}
+                      loading="lazy"
+                      className="w-12 h-12 rounded-lg bg-[var(--zd-image-tray)] border border-[var(--zd-border)] object-contain p-1 shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <div className="font-bold text-sm text-[var(--zd-text)] leading-snug">
+                      {p.name}
+                    </div>
+                    <div
+                      className="text-[11px] text-[var(--zd-text-muted)] mt-0.5 truncate"
+                      style={{ fontFamily: 'var(--font-mono)' }}
+                    >
+                      {p.sku} • {p.brand}
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className={`shrink-0 font-extrabold text-xs px-2.5 py-1 rounded-lg tabular-nums ${
+                    p.qty_on_hand <= 0
+                      ? 'bg-[var(--zd-red)]/15 text-[var(--zd-stock-out-text)]'
+                      : isLow
+                      ? 'bg-amber-500/20 text-[var(--zd-stock-low-text)]'
+                      : 'bg-[var(--zd-chip-bg)] text-[var(--zd-text)]'
+                  }`}
+                >
+                  Qty: {p.qty_on_hand}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-4 gap-1.5 text-center">
+                <div className="rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] py-1.5 px-1">
+                  <div className="text-[10px] text-[var(--zd-text-muted)] uppercase">Bin</div>
+                  <div
+                    className="text-xs font-bold text-[var(--zd-text)] mt-0.5"
+                    style={{ fontFamily: 'var(--font-mono)' }}
+                  >
+                    {p.bin_location}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] py-1.5 px-1">
+                  <div className="text-[10px] text-[var(--zd-text-muted)] uppercase">Cost</div>
+                  <div className="text-xs font-semibold text-[var(--zd-text-secondary)] mt-0.5 tabular-nums">
+                    {p.cost_usd ? formatUsd(p.cost_usd) : '—'}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] py-1.5 px-1">
+                  <div className="text-[10px] text-[var(--zd-text-muted)] uppercase">Sell</div>
+                  <div className="text-xs font-bold text-[var(--zd-text)] mt-0.5 tabular-nums">
+                    {formatUsd(p.price_usd)}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] py-1.5 px-1">
+                  <div className="text-[10px] text-[var(--zd-text-muted)] uppercase">Margin</div>
+                  <div className="text-xs font-bold text-[var(--zd-stock-in-text)] mt-0.5 tabular-nums">
+                    {marginPct}%
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="text-[11px] text-[var(--zd-stock-low-text)] font-semibold tabular-nums">
+                  Min Guard: {formatUsd(p.min_price_usd)}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => void handleQuickAdjust(p.id, 5)}
+                    className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[var(--zd-green)]/12 hover:bg-[var(--zd-green)]/22 text-[var(--zd-stock-in-text)] border border-[var(--zd-green)]/35 text-xs font-bold cursor-pointer"
+                  >
+                    +5 Stock
+                  </button>
+                  <button
+                    onClick={() => void handleQuickAdjust(p.id, 10)}
+                    className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[var(--zd-green)]/12 hover:bg-[var(--zd-green)]/22 text-[var(--zd-stock-in-text)] border border-[var(--zd-green)]/35 text-xs font-bold cursor-pointer"
+                  >
+                    +10 Stock
+                  </button>
+                </div>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Desktop Inventory Table */}
+      <div className="hidden md:block bg-[var(--zd-surface)] rounded-2xl border border-[var(--zd-border)] shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-[var(--zd-table-head)] border-b border-[var(--zd-border)] text-[11px] uppercase tracking-wider text-[var(--zd-text-muted)]">
@@ -315,10 +419,10 @@ export function InventoryPage() {
         </div>
       </div>
 
-      {/* Add New Part Modal */}
+      {/* Add New Part Modal (Bottom Sheet on Mobile, Centered Dialog on Desktop) */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-[var(--zd-surface)] border border-[var(--zd-border)] rounded-2xl max-w-lg w-full p-6 shadow-2xl my-8">
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center sm:p-4">
+          <div className="bg-[var(--zd-surface)] border border-[var(--zd-border)] rounded-t-2xl sm:rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3
                 className="font-extrabold text-[24px] uppercase tracking-wide text-[var(--zd-text)] leading-none"
@@ -328,7 +432,7 @@ export function InventoryPage() {
               </h3>
               <button
                 onClick={() => setShowAddModal(false)}
-                className="p-1 text-[var(--zd-text-muted)] hover:text-[var(--zd-text)] cursor-pointer"
+                className="p-2 text-[var(--zd-text-muted)] hover:text-[var(--zd-text)] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -340,8 +444,8 @@ export function InventoryPage() {
               </div>
             )}
 
-            <form onSubmit={handleCreatePart} className="space-y-3 text-sm">
-              <div className="grid grid-cols-2 gap-3">
+            <form onSubmit={handleCreatePart} className="space-y-3 text-sm pb-4 sm:pb-0">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--zd-text-secondary)] mb-1">
                     SKU
@@ -351,7 +455,7 @@ export function InventoryPage() {
                     value={newPart.sku}
                     onChange={(e) => setNewPart({ ...newPart, sku: e.target.value })}
                     placeholder="e.g. DEN-OF-100"
-                    className="w-full px-3 py-2 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)]"
+                    className="w-full px-3 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] text-base sm:text-sm"
                   />
                 </div>
                 <div>
@@ -363,7 +467,7 @@ export function InventoryPage() {
                     value={newPart.brand}
                     onChange={(e) => setNewPart({ ...newPart, brand: e.target.value })}
                     placeholder="e.g. Denso"
-                    className="w-full px-3 py-2 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)]"
+                    className="w-full px-3 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] text-base sm:text-sm"
                   />
                 </div>
               </div>
@@ -377,19 +481,19 @@ export function InventoryPage() {
                   value={newPart.name}
                   onChange={(e) => setNewPart({ ...newPart, name: e.target.value })}
                   placeholder="e.g. Front Brake Disc Pair"
-                  className="w-full px-3 py-2 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)]"
+                  className="w-full px-3 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] text-base sm:text-sm"
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                <div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div className="col-span-2 sm:col-span-1">
                   <label className="block text-xs font-semibold text-[var(--zd-text-secondary)] mb-1">
                     Category
                   </label>
                   <select
                     value={newPart.category}
                     onChange={(e) => setNewPart({ ...newPart, category: e.target.value })}
-                    className="w-full px-2.5 py-2 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)]"
+                    className="w-full px-2.5 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] text-base sm:text-sm"
                   >
                     <option>Filters</option>
                     <option>Brakes</option>
@@ -409,7 +513,7 @@ export function InventoryPage() {
                     value={newPart.oem_number}
                     onChange={(e) => setNewPart({ ...newPart, oem_number: e.target.value })}
                     placeholder="Optional"
-                    className="w-full px-3 py-2 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)]"
+                    className="w-full px-3 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] text-base sm:text-sm"
                   />
                 </div>
                 <div>
@@ -420,49 +524,52 @@ export function InventoryPage() {
                     required
                     value={newPart.bin_location}
                     onChange={(e) => setNewPart({ ...newPart, bin_location: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)]"
+                    className="w-full px-3 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] text-base sm:text-sm"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-3 gap-2.5">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--zd-text-secondary)] mb-1">
-                    Landed Cost ($)
+                    Cost ($)
                   </label>
                   <input
                     type="number"
+                    inputMode="decimal"
                     step="0.01"
                     required
                     value={newPart.cost_usd}
                     onChange={(e) => setNewPart({ ...newPart, cost_usd: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)]"
+                    className="w-full px-2.5 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] text-base sm:text-sm"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[var(--zd-text-secondary)] mb-1">
-                    Sell Price ($)
+                    Sell ($)
                   </label>
                   <input
                     type="number"
+                    inputMode="decimal"
                     step="0.01"
                     required
                     value={newPart.price_usd}
                     onChange={(e) => setNewPart({ ...newPart, price_usd: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)]"
+                    className="w-full px-2.5 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] text-base sm:text-sm"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[var(--zd-text-secondary)] mb-1">
-                    Min Price ($)
+                    Min ($)
                   </label>
                   <input
                     type="number"
+                    inputMode="decimal"
                     step="0.01"
                     required
                     value={newPart.min_price_usd}
                     onChange={(e) => setNewPart({ ...newPart, min_price_usd: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)]"
+                    className="w-full px-2.5 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] text-base sm:text-sm"
                   />
                 </div>
               </div>
@@ -474,13 +581,14 @@ export function InventoryPage() {
                   </label>
                   <input
                     type="number"
+                    inputMode="numeric"
                     min="0"
                     required
                     value={newPart.qty_on_hand}
                     onChange={(e) =>
                       setNewPart({ ...newPart, qty_on_hand: Number(e.target.value) })
                     }
-                    className="w-full px-3 py-2 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)]"
+                    className="w-full px-3 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] text-base sm:text-sm"
                   />
                 </div>
                 <div>
@@ -489,13 +597,14 @@ export function InventoryPage() {
                   </label>
                   <input
                     type="number"
+                    inputMode="numeric"
                     min="0"
                     required
                     value={newPart.reorder_level}
                     onChange={(e) =>
                       setNewPart({ ...newPart, reorder_level: Number(e.target.value) })
                     }
-                    className="w-full px-3 py-2 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)]"
+                    className="w-full px-3 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] text-base sm:text-sm"
                   />
                 </div>
               </div>
@@ -504,11 +613,11 @@ export function InventoryPage() {
                 <label className="block text-xs font-semibold text-[var(--zd-text-secondary)] mb-1">
                   Product Image (Preset or Custom URL)
                 </label>
-                <div className="flex items-center gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <select
                     value={newPart.image_url}
                     onChange={(e) => setNewPart({ ...newPart, image_url: e.target.value })}
-                    className="w-1/2 px-2.5 py-2 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] text-xs"
+                    className="w-full px-2.5 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] text-base sm:text-xs"
                   >
                     <option value="/images/parts/oil-filter.jpg">Oil Filter</option>
                     <option value="/images/parts/fuel-filter.jpg">Fuel / Air Filter</option>
@@ -527,7 +636,7 @@ export function InventoryPage() {
                     value={newPart.image_url}
                     onChange={(e) => setNewPart({ ...newPart, image_url: e.target.value })}
                     placeholder="Or paste https://... image URL"
-                    className="w-1/2 px-2.5 py-2 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] text-xs"
+                    className="w-full px-2.5 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] text-base sm:text-xs"
                   />
                 </div>
               </div>
@@ -536,11 +645,11 @@ export function InventoryPage() {
                 <label className="block text-xs font-semibold text-[var(--zd-text-secondary)] mb-1">
                   Compatible Vehicles
                 </label>
-                <div className="max-h-32 overflow-y-auto bg-[var(--zd-input)] border border-[var(--zd-border)] rounded-lg p-2.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-[var(--zd-text-secondary)]">
+                <div className="max-h-36 overflow-y-auto bg-[var(--zd-input)] border border-[var(--zd-border)] rounded-lg p-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[var(--zd-text-secondary)]">
                   {vehicles.map((v) => {
                     const checked = newPart.vehicle_ids.includes(v.id)
                     return (
-                      <label key={v.id} className="flex items-center gap-1.5 cursor-pointer">
+                      <label key={v.id} className="flex items-center gap-2 py-0.5 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={checked}
@@ -550,7 +659,7 @@ export function InventoryPage() {
                               : newPart.vehicle_ids.filter((id) => id !== v.id)
                             setNewPart({ ...newPart, vehicle_ids: next })
                           }}
-                          className="accent-[var(--zd-red)]"
+                          className="accent-[var(--zd-red)] w-4 h-4"
                         />
                         <span>
                           {v.make} {v.model} {v.chassis_code ? `(${v.chassis_code})` : ''}
@@ -564,7 +673,7 @@ export function InventoryPage() {
               <button
                 type="submit"
                 disabled={savingPart}
-                className="w-full py-2.5 rounded-xl bg-[var(--zd-red)] hover:bg-[var(--zd-red-hover)] text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full min-h-[46px] py-2.5 rounded-xl bg-[var(--zd-red)] hover:bg-[var(--zd-red-hover)] text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 {savingPart ? 'Saving...' : 'Save Part to Inventory'}

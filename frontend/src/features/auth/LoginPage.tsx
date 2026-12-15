@@ -99,7 +99,7 @@ export function LoginPage() {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="Enter staff username"
-                className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] focus:outline-none focus:border-[var(--zd-red)] focus:ring-2 focus:ring-[var(--zd-red)]/25 text-sm"
+                className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] focus:outline-none focus:border-[var(--zd-red)] focus:ring-2 focus:ring-[var(--zd-red)]/25 text-base sm:text-sm"
               />
             </div>
 
@@ -113,7 +113,7 @@ export function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] focus:outline-none focus:border-[var(--zd-red)] focus:ring-2 focus:ring-[var(--zd-red)]/25 text-sm"
+                className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--zd-input)] border border-[var(--zd-border)] text-[var(--zd-text)] placeholder-[var(--zd-text-muted)] focus:outline-none focus:border-[var(--zd-red)] focus:ring-2 focus:ring-[var(--zd-red)]/25 text-base sm:text-sm"
               />
             </div>
 
